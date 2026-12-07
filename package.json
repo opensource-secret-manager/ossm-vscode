@@ -2,7 +2,7 @@
   "name": "ossm",
   "displayName": "OSSM — Secret Manager",
   "description": "Register, mask and restore project secrets using the OSSM CLI.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "opensource-secret-manager",
   "license": "Apache-2.0",
   "engines": {
