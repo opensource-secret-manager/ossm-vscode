@@ -1,0 +1,125 @@
+{
+  "name": "ossm",
+  "displayName": "OSSM — Secret Manager",
+  "description": "Register, mask and restore project secrets using the OSSM CLI.",
+  "version": "0.1.0",
+  "publisher": "opensource-secret-manager",
+  "license": "Apache-2.0",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/opensource-secret-manager/ossm-vscode.git"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "OSSM runs a native CLI and changes files."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "OSSM needs filesystem access."
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p .",
+    "test": "npm run compile && node --test test/*.test.cjs",
+    "bundle-core": "node scripts/bundle-core.mjs",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "4.1.1",
+    "typescript": "^5.7.0"
+  },
+  "ossmCoreVersion": "0.2.0",
+  "contributes": {
+    "commands": [
+      {
+        "command": "ossm.init",
+        "title": "Initialize Project",
+        "category": "OSSM"
+      },
+      {
+        "command": "ossm.addSecret",
+        "title": "Register Secret",
+        "category": "OSSM"
+      },
+      {
+        "command": "ossm.addSelection",
+        "title": "Register Selected Text",
+        "category": "OSSM"
+      },
+      {
+        "command": "ossm.mask",
+        "title": "Mask File or Folder",
+        "category": "OSSM"
+      },
+      {
+        "command": "ossm.unmask",
+        "title": "Restore File or Folder",
+        "category": "OSSM"
+      },
+      {
+        "command": "ossm.preview",
+        "title": "Preview Masking",
+        "category": "OSSM"
+      },
+      {
+        "command": "ossm.list",
+        "title": "List Registered Secrets",
+        "category": "OSSM"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "ossm.addSelection",
+          "when": "editorHasSelection && isWorkspaceTrusted",
+          "group": "OSSM"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "ossm.mask",
+          "when": "isWorkspaceTrusted",
+          "group": "OSSM"
+        },
+        {
+          "command": "ossm.unmask",
+          "when": "isWorkspaceTrusted",
+          "group": "OSSM"
+        },
+        {
+          "command": "ossm.preview",
+          "when": "isWorkspaceTrusted",
+          "group": "OSSM"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "OSSM",
+      "properties": {
+        "ossm.executablePath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Absolute path to OSSM 0.2.0+ (optional). Defaults to the bundled CLI."
+        }
+      }
+    }
+  },
+  "overrides": {
+    "minimatch": "11.0.10"
+  }
+}
