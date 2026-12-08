@@ -1,9 +1,10 @@
 {
   "name": "ossm",
   "displayName": "OSSM — Secret Manager",
-  "description": "Register, mask and restore project secrets using the OSSM CLI.",
-  "version": "0.2.0",
-  "publisher": "opensource-secret-manager",
+  "description": "Choose what you share with AI. Register, mask and restore selected secrets, or copy only selected text with the rest hidden.",
+  "version": "0.2.1",
+  "icon": "icon.png",
+  "publisher": "songkim",
   "license": "Apache-2.0",
   "engines": {
     "vscode": "^1.90.0"
@@ -42,51 +43,81 @@
     "@vscode/vsce": "4.1.1",
     "typescript": "^5.7.0"
   },
-  "ossmCoreVersion": "0.2.0",
+  "ossmCoreVersion": "0.2.1",
   "contributes": {
     "commands": [
       {
         "command": "ossm.init",
-        "title": "Initialize Project",
-        "category": "OSSM"
+        "title": "OSSM: Initialize Project"
       },
       {
         "command": "ossm.addSecret",
-        "title": "Register Secret",
-        "category": "OSSM"
+        "title": "OSSM: Register Secret"
       },
       {
         "command": "ossm.addSelection",
-        "title": "Register Selected Text",
-        "category": "OSSM"
+        "title": "OSSM: Add Selection as Secret"
       },
       {
         "command": "ossm.mask",
-        "title": "Mask File or Folder",
-        "category": "OSSM"
+        "title": "OSSM: Mask File or Folder"
       },
       {
         "command": "ossm.unmask",
-        "title": "Restore File or Folder",
-        "category": "OSSM"
+        "title": "OSSM: Restore File or Folder"
       },
       {
         "command": "ossm.preview",
-        "title": "Preview Masking",
-        "category": "OSSM"
+        "title": "OSSM: Preview Masking"
       },
       {
         "command": "ossm.list",
-        "title": "List Registered Secrets",
-        "category": "OSSM"
+        "title": "OSSM: List Registered Secrets"
+      },
+      {
+        "title": "OSSM: Mask Selection",
+        "command": "ossm.maskSelection"
+      },
+      {
+        "title": "OSSM: Unmask Selection",
+        "command": "ossm.unmaskSelection"
+      },
+      {
+        "title": "OSSM: Copy for AI — Only Selection",
+        "command": "ossm.copyForAI"
       }
     ],
     "menus": {
       "editor/context": [
         {
-          "command": "ossm.addSelection",
           "when": "editorHasSelection && isWorkspaceTrusted",
-          "group": "OSSM"
+          "group": "ossm@1",
+          "command": "ossm.addSelection"
+        },
+        {
+          "when": "editorHasSelection && isWorkspaceTrusted",
+          "group": "ossm@2",
+          "command": "ossm.maskSelection"
+        },
+        {
+          "when": "editorHasSelection && isWorkspaceTrusted",
+          "group": "ossm@3",
+          "command": "ossm.unmaskSelection"
+        },
+        {
+          "when": "editorHasSelection && isWorkspaceTrusted",
+          "group": "ossm@4",
+          "command": "ossm.copyForAI"
+        },
+        {
+          "when": "!editorHasSelection && isWorkspaceTrusted",
+          "group": "ossm@5",
+          "command": "ossm.mask"
+        },
+        {
+          "when": "!editorHasSelection && isWorkspaceTrusted",
+          "group": "ossm@6",
+          "command": "ossm.unmask"
         }
       ],
       "explorer/context": [
@@ -114,12 +145,19 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Absolute path to OSSM 0.2.0+ (optional). Defaults to the bundled CLI."
+          "description": "Absolute path to OSSM 0.2.1+ (optional). Defaults to the bundled CLI."
         }
       }
     }
   },
   "overrides": {
     "minimatch": "11.0.10"
-  }
+  },
+  "keywords": [
+    "secret",
+    "mask",
+    "privacy",
+    "ai",
+    "redaction"
+  ]
 }

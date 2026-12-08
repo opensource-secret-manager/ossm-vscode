@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 
 export interface CliResult { stdout: string; stderr: string; }
-export function runCli(executable: string, args: string[], cwd: string, input?: string): Promise<CliResult> {
+export function runCli(executable: string, args: string[], cwd: string, input?: string, inputError = 'Secret registration failed. Initialize the store and use a nonempty single-line value.'): Promise<CliResult> {
     return new Promise((resolve, reject) => {
         const child = spawn(executable, args, { cwd, shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
         let stdout = '', stderr = '', failure: Error | undefined;
@@ -27,7 +27,7 @@ export function runCli(executable: string, args: string[], cwd: string, input?: 
             clearTimeout(timer);
             if (failure) { reject(failure); }
             else if (code !== 0) {
-                reject(new Error(input === undefined ? (stderr.trim() || 'OSSM failed.') : 'Secret registration failed. Initialize the store and use a nonempty single-line value.'));
+                reject(new Error(input === undefined ? (stderr.trim() || 'OSSM failed.') : inputError));
             } else { resolve({ stdout, stderr }); }
         });
         child.stdin.end(input);

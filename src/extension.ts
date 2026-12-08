@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { access } from 'node:fs/promises';
 import { runCli } from './runner';
+import { selectionOnlyCopy } from './share';
 
 export function activate(context: vscode.ExtensionContext): void {
     const output = vscode.window.createOutputChannel('OSSM');
@@ -10,6 +11,15 @@ export function activate(context: vscode.ExtensionContext): void {
     async function execute(action: string, uri?: vscode.Uri): Promise<void> {
         if (!vscode.workspace.isTrusted) { throw new Error('Trust this workspace before using OSSM.'); }
         const editor = vscode.window.activeTextEditor;
+        if (action === 'copyForAI') {
+            if (!editor || editor.selection.isEmpty) { throw new Error('Select the text you want to share first.'); }
+            const text = selectionOnlyCopy(editor.document.getText(), editor.selections.map(s => ({
+                start: editor.document.offsetAt(s.start), end: editor.document.offsetAt(s.end)
+            })));
+            await vscode.env.clipboard.writeText(text);
+            void vscode.window.showInformationMessage('OSSM: Copied selected text. Unselected content is hidden in the copy.');
+            return;
+        }
         const hint = uri ?? editor?.document.uri;
         let folder = hint ? vscode.workspace.getWorkspaceFolder(hint) : undefined;
         if (!folder) {
@@ -23,6 +33,36 @@ export function activate(context: vscode.ExtensionContext): void {
         const binary = configured || context.asAbsolutePath(path.join('bin', process.platform === 'win32' ? 'ossm.exe' : 'ossm'));
         try { await access(binary); } catch { throw new Error('OSSM binary is missing. Install the platform VSIX or set ossm.executablePath.'); }
         const cwd = folder.uri.fsPath;
+        if (action === 'maskSelection' || action === 'unmaskSelection') {
+            if (!editor || editor.selection.isEmpty) { throw new Error('Select text to mask or unmask first.'); }
+            if (vscode.workspace.getWorkspaceFolder(editor.document.uri)?.uri.toString() !== folder.uri.toString()) {
+                throw new Error('Select text in the chosen workspace folder.');
+            }
+            const document = editor.document;
+            const version = document.version;
+            const selections = editor.selections.filter(s => !s.isEmpty);
+            const changes = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'OSSM: ' + action }, async () => {
+                const results: { range: vscode.Selection; text: string }[] = [];
+                for (const range of selections) {
+                    const before = document.getText(range);
+                    const result = await runCli(binary, [action === 'maskSelection' ? 'mask' : 'unmask', '--stdin'], cwd, before,
+                        'Selection transformation failed. Initialize the project and use OSSM core 0.2.1 or later.');
+                    if (result.stdout !== before) { results.push({ range, text: result.stdout }); }
+                }
+                return results;
+            });
+            if (document.version !== version) { throw new Error('Document changed during processing. Select the text and try again.'); }
+            if (!changes.length) {
+                void vscode.window.showInformationMessage(action === 'maskSelection' ? 'OSSM: No registered secrets found in the selection. Add the secret first.' : 'OSSM: No registered tokens found in the selection.');
+                return;
+            }
+            const applied = await editor.edit(builder => {
+                for (const change of changes) { builder.replace(change.range, change.text); }
+            }, { undoStopBefore: true, undoStopAfter: true });
+            if (!applied) { throw new Error('Could not apply the edit. Select the text and try again.'); }
+            void vscode.window.showInformationMessage('OSSM: Selection updated. Save when ready, or undo to revert.');
+            return;
+        }
         const args: string[] = [];
         let input: string | undefined;
         if (action === 'init' || action === 'list') {
@@ -37,6 +77,7 @@ export function activate(context: vscode.ExtensionContext): void {
             }
             if (input === undefined) { return; }
             if (!input || /[\r\n\t]/.test(input)) { throw new Error('Secrets must be nonempty and contain no tabs or newlines.'); }
+            await runCli(binary, ['init'], cwd);
             args.push('add', '--stdin');
         } else {
             const target = uri ?? (editor && vscode.workspace.getWorkspaceFolder(editor.document.uri)?.uri.toString() === folder.uri.toString() ? editor.document.uri : folder.uri);
@@ -72,7 +113,7 @@ export function activate(context: vscode.ExtensionContext): void {
             void vscode.window.showInformationMessage(input !== undefined ? 'OSSM: Secret registered.' : 'OSSM: Completed.');
         }
     }
-    for (const action of ['init', 'addSecret', 'addSelection', 'mask', 'unmask', 'preview', 'list']) {
+    for (const action of ['init', 'addSecret', 'addSelection', 'maskSelection', 'unmaskSelection', 'copyForAI', 'mask', 'unmask', 'preview', 'list']) {
         context.subscriptions.push(vscode.commands.registerCommand('ossm.' + action, async (uri?: vscode.Uri) => {
             if (busy) { void vscode.window.showWarningMessage('Another OSSM operation is running.'); return; }
             busy = true;
