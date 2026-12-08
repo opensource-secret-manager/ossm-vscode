@@ -40,6 +40,18 @@ Multiple selections work too. Copying leaves the original document unchanged.
 
 Right-click a file or folder in Explorer to **Preview Masking**, **Mask File or Folder**, or **Restore File or Folder**. Save pending edits before running these commands.
 
+## Register a whole .env at once
+
+Right-click a `.env` file → **Register .env Values**, then check the keys to register. Numbers, `true`/`false` and values under 6 characters start unchecked—registering `PORT=3000` would replace every `3000` in the project. Only key names are shown.
+
+## See what's protected
+
+- Registered secrets: dotted red underline.
+- Masked tokens: green highlight.
+- Status bar: `OSSM 3` = three secrets registered for this project. Click to list them.
+
+Hover either for a hint. Positions come from the bundled CLI; values never reach the extension. Turn off with the `ossm.showIndicators` setting.
+
 ## Local by design
 
 - CLI included—no separate installation.

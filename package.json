@@ -2,7 +2,7 @@
   "name": "ossm",
   "displayName": "OSSM — Secret Manager",
   "description": "Choose what you share with AI. Register, mask and restore selected secrets, or copy only selected text with the rest hidden.",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "icon": "icon.png",
   "publisher": "songkim",
   "license": "Apache-2.0",
@@ -13,6 +13,9 @@
     "Other"
   ],
   "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "extensionKind": [
     "workspace"
   ],
@@ -43,9 +46,13 @@
     "@vscode/vsce": "4.1.1",
     "typescript": "^5.7.0"
   },
-  "ossmCoreVersion": "0.2.1",
+  "ossmCoreVersion": "0.3.0",
   "contributes": {
     "commands": [
+      {
+        "command": "ossm.importEnv",
+        "title": "OSSM: Register .env Values"
+      },
       {
         "command": "ossm.init",
         "title": "OSSM: Initialize Project"
@@ -122,6 +129,11 @@
       ],
       "explorer/context": [
         {
+          "command": "ossm.importEnv",
+          "when": "isWorkspaceTrusted && !explorerResourceIsFolder && resourceFilename =~ /^\\.env/",
+          "group": "OSSM"
+        },
+        {
           "command": "ossm.mask",
           "when": "isWorkspaceTrusted",
           "group": "OSSM"
@@ -141,11 +153,16 @@
     "configuration": {
       "title": "OSSM",
       "properties": {
+        "ossm.showIndicators": {
+          "type": "boolean",
+          "default": true,
+          "description": "Underline registered secrets, highlight [[MASKED-…]] tokens and show the registered count in the status bar. The bundled CLI reports positions only; values are never sent to the extension."
+        },
         "ossm.executablePath": {
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Absolute path to OSSM 0.2.1+ (optional). Defaults to the bundled CLI."
+          "description": "Absolute path to OSSM 0.3.0+ (optional). Defaults to the bundled CLI."
         }
       }
     }

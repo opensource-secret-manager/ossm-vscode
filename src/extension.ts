@@ -3,11 +3,23 @@ import * as path from 'node:path';
 import { access } from 'node:fs/promises';
 import { runCli } from './runner';
 import { selectionOnlyCopy } from './share';
+import { Indicators } from './indicators';
+import { envPickItems, importSummary, parseEnvKeys } from './dotenv';
 
 export function activate(context: vscode.ExtensionContext): void {
     const output = vscode.window.createOutputChannel('OSSM');
     context.subscriptions.push(output);
     let busy = false;
+    const bundled = context.asAbsolutePath(path.join('bin', process.platform === 'win32' ? 'ossm.exe' : 'ossm'));
+    const binaryPath = async (): Promise<string | undefined> => {
+        const configured = vscode.workspace.getConfiguration('ossm').get<string>('executablePath', '');
+        if (configured && !path.isAbsolute(configured)) { return undefined; }
+        const binary = configured || bundled;
+        try { await access(binary); return binary; } catch { return undefined; }
+    };
+    const indicators = new Indicators(binaryPath);
+    context.subscriptions.push(indicators);
+    indicators.schedule(0);
     async function execute(action: string, uri?: vscode.Uri): Promise<void> {
         if (!vscode.workspace.isTrusted) { throw new Error('Trust this workspace before using OSSM.'); }
         const editor = vscode.window.activeTextEditor;
@@ -33,6 +45,40 @@ export function activate(context: vscode.ExtensionContext): void {
         const binary = configured || context.asAbsolutePath(path.join('bin', process.platform === 'win32' ? 'ossm.exe' : 'ossm'));
         try { await access(binary); } catch { throw new Error('OSSM binary is missing. Install the platform VSIX or set ossm.executablePath.'); }
         const cwd = folder.uri.fsPath;
+        if (action === 'importEnv') {
+            const target = uri ?? editor?.document.uri;
+            if (!target || target.scheme !== 'file' || !/^\.env/.test(path.basename(target.fsPath))) {
+                throw new Error('Choose a .env file to register its values.');
+            }
+            const relative = path.relative(cwd, target.fsPath);
+            if (relative.startsWith('..') || path.isAbsolute(relative)) { throw new Error('Choose a .env file inside the selected workspace folder.'); }
+            if (vscode.workspace.textDocuments.some(d => d.isDirty && d.uri.scheme === 'file' && d.uri.fsPath === target.fsPath)) {
+                throw new Error('Save the .env file before registering its values.');
+            }
+            await runCli(binary, ['init'], cwd);
+            // Only key names come back; values never leave the CLI.
+            const listed = await runCli(binary, ['import', target.fsPath, '--dry-run', '--json'], cwd);
+            const items = envPickItems(parseEnvKeys(listed.stdout));
+            if (!items.length) {
+                void vscode.window.showInformationMessage('OSSM: No values found in ' + path.basename(target.fsPath) + '.');
+                return;
+            }
+            const picked = await vscode.window.showQuickPick(items, {
+                canPickMany: true, ignoreFocusOut: true,
+                title: 'OSSM: Register values from ' + path.basename(target.fsPath),
+                placeHolder: 'Checked keys will be registered. Numbers, true/false and short values start unchecked.'
+            });
+            if (!picked || !picked.length) { return; }
+            const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'OSSM: Register .env values' },
+                () => runCli(binary, ['import', target.fsPath, '--keys', picked.map(p => p.label).join(',')], cwd));
+            output.appendLine(result.stdout.trimEnd());
+            const summary = importSummary(result.stdout);
+            void vscode.window.showInformationMessage(summary
+                ? `OSSM: Registered ${summary.added} value${summary.added === 1 ? '' : 's'}` + (summary.existing ? ` (${summary.existing} already registered).` : '.')
+                : 'OSSM: Completed.');
+            indicators.schedule(0);
+            return;
+        }
         if (action === 'maskSelection' || action === 'unmaskSelection') {
             if (!editor || editor.selection.isEmpty) { throw new Error('Select text to mask or unmask first.'); }
             if (vscode.workspace.getWorkspaceFolder(editor.document.uri)?.uri.toString() !== folder.uri.toString()) {
@@ -113,13 +159,13 @@ export function activate(context: vscode.ExtensionContext): void {
             void vscode.window.showInformationMessage(input !== undefined ? 'OSSM: Secret registered.' : 'OSSM: Completed.');
         }
     }
-    for (const action of ['init', 'addSecret', 'addSelection', 'maskSelection', 'unmaskSelection', 'copyForAI', 'mask', 'unmask', 'preview', 'list']) {
+    for (const action of ['init', 'addSecret', 'addSelection', 'maskSelection', 'unmaskSelection', 'copyForAI', 'mask', 'unmask', 'preview', 'list', 'importEnv']) {
         context.subscriptions.push(vscode.commands.registerCommand('ossm.' + action, async (uri?: vscode.Uri) => {
             if (busy) { void vscode.window.showWarningMessage('Another OSSM operation is running.'); return; }
             busy = true;
             try { await execute(action, uri); }
             catch (error) { void vscode.window.showErrorMessage(error instanceof Error ? error.message : 'OSSM failed.'); }
-            finally { busy = false; }
+            finally { busy = false; indicators.schedule(); }
         }));
     }
 }
