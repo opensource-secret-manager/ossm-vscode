@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
-import { access } from 'node:fs/promises';
+import { access, chmod } from 'node:fs/promises';
 import { runCli } from './runner';
 import { selectionOnlyCopy } from './share';
 import { Indicators } from './indicators';
@@ -11,10 +11,13 @@ export function activate(context: vscode.ExtensionContext): void {
     context.subscriptions.push(output);
     let busy = false;
     const bundled = context.asAbsolutePath(path.join('bin', process.platform === 'win32' ? 'ossm.exe' : 'ossm'));
+    // VSIX archives packed on Windows carry no Unix exec bit, so restore it on first use.
+    const ready = process.platform === 'win32' ? Promise.resolve() : chmod(bundled, 0o755).catch(() => undefined);
     const binaryPath = async (): Promise<string | undefined> => {
         const configured = vscode.workspace.getConfiguration('ossm').get<string>('executablePath', '');
         if (configured && !path.isAbsolute(configured)) { return undefined; }
         const binary = configured || bundled;
+        await ready;
         try { await access(binary); return binary; } catch { return undefined; }
     };
     const indicators = new Indicators(binaryPath);
@@ -43,6 +46,7 @@ export function activate(context: vscode.ExtensionContext): void {
         const configured = vscode.workspace.getConfiguration('ossm').get<string>('executablePath', '');
         if (configured && !path.isAbsolute(configured)) { throw new Error('ossm.executablePath must be an absolute path.'); }
         const binary = configured || context.asAbsolutePath(path.join('bin', process.platform === 'win32' ? 'ossm.exe' : 'ossm'));
+        await ready;
         try { await access(binary); } catch { throw new Error('OSSM binary is missing. Install the platform VSIX or set ossm.executablePath.'); }
         const cwd = folder.uri.fsPath;
         if (action === 'importEnv') {
